@@ -1,0 +1,22 @@
+# Bundled portable runtime (Python + PySide6/Qt + packages)
+# Kept locally to run Orbit.exe; rebuild from app/requirements.txt
+runtime/
+
+# Compiled launcher - build from app/launcher.c
+Orbit.exe
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Release archives
+*.zip
+
+# OS / editor clutter
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/

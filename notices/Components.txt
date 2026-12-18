@@ -1,0 +1,38 @@
+Orbit 0.1.0 portable distribution
+Third-party components
+
+CPython 3.12.10, Windows embeddable distribution, x86-64.
+Copyright Python Software Foundation and contributors.
+License and included notices in runtime\LICENSE.txt.
+https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip
+
+Qt 6.8.3, PySide6 Essentials 6.8.3 and shiboken6 6.8.3.
+Copyright The Qt Company Ltd. and contributors.
+These are dynamically linked, unmodified shared libraries from the Qt for Python
+Windows wheels. This bundle uses the LGPLv3 option. See LGPL-3.txt and GPL-3.txt.
+Replacement with interface-compatible versions and debugging such changes
+are permitted. The Python application source and launcher source are in app.
+Upstream source and notices for these modules are available at
+https://download.qt.io/archive/qt/6.8/6.8.3/submodules/
+https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.8.3-src/
+https://code.qt.io/cgit/pyside/pyside-setup.git/tree/?h=v6.8.3
+https://code.qt.io/cgit/qt/qtbase.git/tree/?h=v6.8.3
+https://code.qt.io/cgit/qt/qtsvg.git/tree/?h=v6.8.3
+The CPython and Qt distributions include Microsoft Visual C++ runtime DLLs.
+
+ZiaMath 0.13 and ZiaFont 0.11, copyright Collin J. Delker.
+See the LICENSE.txt files under the corresponding runtime .dist-info folders.
+https://github.com/cdelker/ziamath
+https://github.com/cdelker/ziafont
+
+latex2mathml 3.81.1, copyright Ronie Martinez. See latex2mathml.txt.
+https://github.com/roniemartinez/latex2mathml
+
+STIX Two Math
+Copyright 2001-2020 The STIX Fonts Project Authors
+https://github.com/stipub/stixfonts
+Distributed under the SIL Open Font License, version 1.1. See OFL-1.1.txt.
+
+DejaVu Sans
+See DejaVu.txt for the copyright and license of the font included with ZiaFont.
+

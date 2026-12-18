@@ -1,0 +1,27 @@
+ORBIT    /    0.1.0    /    Windows 11 x64 portable preview
+
+1. Use Extract All on the ZIP. Keep app and runtime beside Orbit.exe.
+2. Double-click Orbit.exe.
+3. Choose New map or Open example. Press F1 for the quick guide.
+
+Click on white space to create a bubble. Type and press Enter.
+Right-click a bubble to format words or adjust its properties.
+Double-click a bubble and drag to another to connect them.
+Click a link and drag its purple handle to bend it.
+Right-click a link for arrows, dotted lines and other options.
+
+Try $H_n(X;\mathbb{Q})$ in a bubble. Press Enter to render.
+
+Maps autosave under %USERPROFILE%\My mind maps.
+Use the menu on a map card to recover a copy of the previous save.
+
+The complete guide and source are in app\README.md and app.
+This unsigned preview was tested with Qt on Linux. Native Windows
+execution is still unverified.
+
+If the launcher fails, open PowerShell in this extracted folder and run
+
+.\runtime\python.exe -B .\app\main.py
+
+The log folder is %LOCALAPPDATA%\OrbitMaps.
+
