@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QWidget,
 )
+from templates import TemplatePicker
 from ui import button, icon, layout, setup, text, widget
 
 ROOT = Path(os.environ.get("ORBIT_MAPS", Path.home() / "My mind maps")).absolute()
@@ -146,11 +147,13 @@ class Library(QWidget):
         nav.addStretch()
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
-        self.search.setFixedSize(250, 37)
+        self.search.setMaximumWidth(250)
+        self.search.setFixedHeight(37)
         self.search.addAction(icon("search", "#85869e"), QLineEdit.LeadingPosition)
         self.search.setPlaceholderText("Search maps")
         self.search.textChanged.connect(self.filter)
         nav.addWidget(self.search)
+        nav.addWidget(button("Templates", self.manage_templates, name="secondary"))
         nav.addWidget(button("Import", self.import_file, "upload", "secondary"))
         nav.addWidget(button("New map", self.new, "plus", "primary", tip="Create a map   Ctrl+N"))
         page.addWidget(bar)
@@ -323,10 +326,14 @@ class Library(QWidget):
         else:
             self.refresh()
 
+    def manage_templates(self):
+        TemplatePicker(self, self.owner, "manage").exec()
+
     def new(self):
-        title, ok = QInputDialog.getText(self, "Create mind map", "Map name", text="Untitled map")
-        if ok:
-            self.write(model.new_map(title.strip() or "Untitled map"))
+        dialog = TemplatePicker(self, self.owner, "new")
+        if dialog.exec():
+            title = dialog.title.text().strip() or "Untitled map"
+            self.write(model.new_map(title, dialog.design))
 
     def sample(self):
         self.write(model.example())
@@ -408,6 +415,7 @@ class Window(QMainWindow):
         self.resize(1280, 820)
         self.folder = ROOT
         self.editor = None
+        self.templates = model.TemplateStore(DATA / "templates.json")
         self.favorites = []
         try:
             colors = json.loads((DATA / "colors.json").read_text())
@@ -419,8 +427,8 @@ class Window(QMainWindow):
         self.library()
 
     def set_colors(self, colors):
-        self.favorites = colors
         model.atomic(DATA / "colors.json", json.dumps(colors).encode())
+        self.favorites = colors
 
     def library(self):
         self.editor = None

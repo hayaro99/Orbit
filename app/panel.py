@@ -1,22 +1,16 @@
 """Right-hand inspector. Only structured text runs are ever persisted."""
 
-import model
-from drawing import FONT, fmt, populate, runs, set_align
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
-    QFontDatabase,
-    QIcon,
     QKeySequence,
-    QPixmap,
     QShortcut,
     QTextCharFormat,
     QTextCursor,
 )
 from PySide6.QtWidgets import (
     QCheckBox,
-    QColorDialog,
     QInputDialog,
     QLineEdit,
     QScrollArea,
@@ -24,7 +18,22 @@ from PySide6.QtWidgets import (
     QTextEdit,
     QWidget,
 )
-from ui import Combo, Number, button, combo, layout, line, text, widget
+
+import model
+from drawing import FONT, fmt, populate, runs, set_align
+from ui import (
+    Number,
+    button,
+    color_button,
+    combo,
+    font_combo,
+    layout,
+    line,
+    opacity_input,
+    show_color,
+    text,
+    widget,
+)
 
 
 class RichEditor(QTextEdit):
@@ -117,27 +126,6 @@ class Inspector(QWidget):
         self.sync()
         self.host.changed()
 
-    def opacity_input(self):
-        spin = self.num("opacity", 0, 100)
-        spin.setSingleStep(1)
-        field = widget()
-        row = layout(field, space=4)
-        row.addWidget(spin, 1)
-        arrows = layout(vertical=True, space=2)
-        for label, step, tip in (
-            ("▲", spin.stepUp, "Increase opacity by 1%"),
-            ("▼", spin.stepDown, "Decrease opacity by 1%"),
-        ):
-            arrow = button(label, step, tip=tip)
-            arrow.setFixedSize(28, 18)
-            arrow.setStyleSheet(
-                "QPushButton { padding:0; font-size:11px; border:1px solid #dfe1ea; "
-                "border-radius:4px; }"
-            )
-            arrows.addWidget(arrow)
-        row.addLayout(arrows)
-        return field
-
     def num(self, key, lo, hi, precision=0):
         obj = self.cv.ns[self.key] if self.key else self.edge
         value = obj[key]
@@ -156,34 +144,7 @@ class Inspector(QWidget):
                     spin.setValue(-obj[k] if k == "y" else obj[k])
 
     def swatch(self, color, fn):
-        b = button("")
-        b.setFixedHeight(34)
-
-        def apply(c):
-            b.setText(c.upper())
-            pix = QPixmap(15, 15)
-            pix.fill(QColor(c))
-            b.setIcon(QIcon(pix))
-            b.setStyleSheet("QPushButton{border:1px solid #dfe1ea;font-size:12px;padding:3px;}")
-
-        def choose():
-            dialog = QColorDialog(QColor(b.text()), self)
-            dialog.setOption(QColorDialog.DontUseNativeDialog)
-            dialog.setWindowTitle("Choose a color  ·  Custom colors are saved")
-            for i, c in enumerate(self.host.window().favorites):
-                QColorDialog.setCustomColor(i, QColor(c))
-            if dialog.exec():
-                c = dialog.selectedColor().name()
-                apply(c)
-                fn(c)
-            favorites = [
-                QColorDialog.customColor(i).name() for i in range(QColorDialog.customCount())
-            ]
-            self.host.window().set_colors(favorites)
-
-        apply(color)
-        b.clicked.connect(choose)
-        return b
+        return color_button(color, self.host.choose_color, fn)
 
     def node_ui(self, n):
         self.body.addWidget(text("Text", "section"))
@@ -198,12 +159,7 @@ class Inspector(QWidget):
         self.editor.cursorPositionChanged.connect(self.reflect)
         self.editor.selectionChanged.connect(self.reflect)
         self.body.addWidget(self.editor)
-        self.font = Combo()
-        self.font.setMinimumWidth(128)
-        self.font.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
-        for family in sorted(set(QFontDatabase.families() + [FONT])):
-            self.font.addItem(family)
-            self.font.setItemData(self.font.count() - 1, QFont(family, 11), Qt.FontRole)
+        self.font = font_combo(n["runs"][0].get("font", FONT) if n["runs"] else FONT)
         self.font.textActivated.connect(lambda f: self.style("font", f))
         self.size = Number(14, 5, 150)
         self.size.setFixedWidth(62)
@@ -245,7 +201,7 @@ class Inspector(QWidget):
         shape = combo(
             ["Ellipse", "Rectangle", "Rounded", "Cloud"], n["shape"], lambda v: self.put("shape", v)
         )
-        self.row(("Shape", shape), ("Fill opacity (%)", self.opacity_input()))
+        self.row(("Shape", shape), ("Fill opacity (%)", opacity_input(self.num("opacity", 0, 100))))
         self.row(
             ("Fill", self.swatch(n["fill"], lambda c: self.put("fill", c))),
             ("Outline", self.swatch(n["stroke"], lambda c: self.put("stroke", c))),
@@ -337,10 +293,7 @@ class Inspector(QWidget):
         with QSignalBlocker(self.size):
             self.size.setValue(f.fontPointSize() or 14)
         color = f.foreground().color()
-        self.ink.setText(color.name().upper())
-        pix = QPixmap(15, 15)
-        pix.fill(color)
-        self.ink.setIcon(QIcon(pix))
+        show_color(self.ink, color.name())
 
     def text_change(self):
         if self.key not in self.cv.ns:

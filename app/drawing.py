@@ -304,7 +304,7 @@ def paint_map(p, m, labels, editing=None, selected=None):
         if e["label"]:
             bnd = label_box(e, mid)
             p.setPen(Qt.NoPen)
-            p.setBrush(Qt.white)
+            p.setBrush(QColor(m["design"]["background"]))
             p.drawRoundedRect(bnd, 6, 6)
             p.setFont(QFont(FONT, 11))
             p.setPen(color)
@@ -326,11 +326,12 @@ def paint_map(p, m, labels, editing=None, selected=None):
     p.restore()
 
 
-def thumbnail(m, size):
-    labels = Labels()
-    labels.refresh(m)
+def thumbnail(m, size, labels=None):
+    if labels is None:
+        labels = Labels()
+        labels.refresh(m)
     image = QImage(size, QImage.Format_ARGB32_Premultiplied)
-    image.fill(Qt.transparent)
+    image.fill(QColor(m["design"]["background"]))
     b = extent(m)
     p = QPainter(image)
     try:
@@ -351,7 +352,7 @@ def export_map(m, labels, path, kind):
         device = QImage(
             max(1, round(b.width() * scale)), max(1, round(b.height() * scale)), QImage.Format_RGB32
         )
-        device.fill(Qt.white)
+        device.fill(QColor(m["design"]["background"]))
     elif kind == "SVG":
         device = QSvgGenerator()
         device.setFileName(str(path))
@@ -374,7 +375,7 @@ def export_map(m, labels, path, kind):
     try:
         p.scale(scale, scale)
         p.translate(-b.topLeft())
-        p.fillRect(b, Qt.white)
+        p.fillRect(b, QColor(m["design"]["background"]))
         paint_map(p, m, labels)
     finally:
         p.end()

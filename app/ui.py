@@ -1,15 +1,25 @@
 """Visual primitives shared between the library and editor."""
 
 from PySide6.QtCore import QByteArray, QSize, Qt
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPalette, QPixmap
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontDatabase,
+    QIcon,
+    QPainter,
+    QPalette,
+    QPixmap,
+)
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
+    QColorDialog,
     QComboBox,
     QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -207,9 +217,83 @@ class Number(QDoubleSpinBox):
         event.ignore()
 
 
+def opacity_input(spin):
+    spin.setSingleStep(1)
+    field = widget()
+    row = layout(field, space=4)
+    row.addWidget(spin, 1)
+    arrows = layout(vertical=True, space=2)
+    for label, step, tip in (
+        ("▲", spin.stepUp, "Increase opacity by 1%"),
+        ("▼", spin.stepDown, "Decrease opacity by 1%"),
+    ):
+        arrow = button(label, step, tip=tip)
+        arrow.setFixedSize(28, 18)
+        arrow.setStyleSheet(
+            "QPushButton { padding:0; font-size:11px; border:1px solid #dfe1ea; "
+            "border-radius:4px; }"
+        )
+        arrows.addWidget(arrow)
+    row.addLayout(arrows)
+    return field
+
+
 def combo(options, val, fn):
     c = Combo()
     c.addItems(options)
     c.setCurrentText(val)
     c.currentTextChanged.connect(fn)
     return c
+
+
+def font_combo(current):
+    picker = Combo()
+    picker.setMinimumWidth(128)
+    picker.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+    for family in sorted(set(QFontDatabase.families() + [current])):
+        picker.addItem(family)
+        picker.setItemData(picker.count() - 1, QFont(family, 11), Qt.FontRole)
+    picker.setCurrentText(current)
+    return picker
+
+
+def palette_slots(colors):
+    count = QColorDialog.customCount()
+    return (list(colors) + ["#ffffff"] * count)[:count]
+
+
+def choose_color(parent, current, colors):
+    """Qt shares custom slots across dialogs. Always load all slots for this map."""
+    for i, value in enumerate(palette_slots(colors)):
+        QColorDialog.setCustomColor(i, QColor(value))
+    dialog = QColorDialog(QColor(current), parent)
+    dialog.setOption(QColorDialog.DontUseNativeDialog)
+    dialog.setWindowTitle("Choose a color")
+    dialog.finished.connect(dialog.deleteLater)
+    if not dialog.exec():
+        return None
+    palette = [QColorDialog.customColor(i).name() for i in range(QColorDialog.customCount())]
+    return dialog.selectedColor().name(), palette
+
+
+def show_color(control, value):
+    control.setText(value.upper())
+    pix = QPixmap(15, 15)
+    pix.fill(QColor(value))
+    control.setIcon(QIcon(pix))
+
+
+def color_button(value, choose, changed):
+    control = button("")
+    control.setFixedHeight(34)
+    control.setStyleSheet("QPushButton{border:1px solid #dfe1ea;font-size:12px;padding:3px;}")
+    show_color(control, value)
+
+    def clicked():
+        result = choose(control.text())
+        if result is not None:
+            show_color(control, result)
+            changed(result)
+
+    control.clicked.connect(clicked)
+    return control

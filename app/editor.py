@@ -19,7 +19,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from radial import arrange
-from ui import button, icon, layout, line, text, widget
+from templates import TemplatePicker
+from ui import button, choose_color, icon, layout, line, palette_slots, text, widget
 
 
 class Editor(QWidget):
@@ -60,6 +61,12 @@ class Editor(QWidget):
         nav.addWidget(self.undo)
         nav.addWidget(self.redo)
         nav.addWidget(line(True))
+        design = button("Design", tip="Change the background or apply a template")
+        styles = QMenu(design)
+        styles.addAction("Background color…", self.background)
+        styles.addAction("Apply template…", self.apply_template)
+        design.setMenu(styles)
+        nav.addWidget(design)
         nav.addWidget(
             button(
                 "Arrange",
@@ -265,6 +272,45 @@ class Editor(QWidget):
             self.pending()
             self.cv.viewport().update()
 
+    def choose_color(self, current):
+        design = self.cv.m["design"]
+        shared = design["palette"] is None
+        colors = self.owner.favorites if shared else design["palette"]
+        result = choose_color(self, current, colors)
+        if result is None:
+            return None
+        color, palette = result
+        if palette != palette_slots(colors):
+            if shared:
+                try:
+                    self.owner.set_colors(palette)
+                except OSError as err:
+                    QMessageBox.warning(self, "Could not save favorite colors", str(err))
+            else:
+                design["palette"] = palette
+                self.pending()
+        return color
+
+    def background(self):
+        self.cv.abort_drag()
+        self.cv.finish()
+        self.checkpoint()
+        design = self.cv.m["design"]
+        value = self.choose_color(design["background"])
+        if value is not None:
+            design["background"] = value
+            self.changed()
+
+    def apply_template(self):
+        self.cv.abort_drag()
+        self.cv.finish()
+        self.checkpoint()
+        dialog = TemplatePicker(self, self.owner, "apply")
+        if dialog.exec():
+            self.cv.m["design"] = deepcopy(dialog.design)
+            self.changed()
+            self.notice("Updated background and defaults for new bubbles and links.")
+
     def radial(self):
         self.cv.abort_drag()
         self.cv.finish()
@@ -341,6 +387,7 @@ class Editor(QWidget):
             ("Ctrl + F / Ctrl + S", "Find a bubble / save now"),
             ("Esc", "Cancel the current gesture or clear selection"),
             ("$x^2$ or $$\\frac{a}{b}$$", "Render LaTeX after editing"),
+            ("Design", "Change the background or apply a template"),
             ("Arrange", "Space branches radially and reset bends"),
         ]:
             row = layout()
