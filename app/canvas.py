@@ -7,6 +7,7 @@ import model
 from drawing import (
     ACCENT,
     Labels,
+    background_color,
     box,
     center,
     extent,
@@ -15,6 +16,7 @@ from drawing import (
     label_box,
     line_geometry,
     paint_map,
+    paint_preview_background,
     populate,
     runs,
     shape,
@@ -81,6 +83,7 @@ class Canvas(QGraphicsView):
         self.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
         self.host = host
         self.m = m
+        self.preview_opacity = None
         self.labels = Labels()
         self.labels.refresh(m)
         self.sel = set()
@@ -221,12 +224,16 @@ class Canvas(QGraphicsView):
     def drawBackground(self, p, rect):
         if not hasattr(self, "labels"):
             return
-        background = QColor(self.m["design"]["background"])
-        p.fillRect(rect, background)
+        background = background_color(self.m, self.preview_opacity)
+        p.save()
+        p.resetTransform()
+        paint_preview_background(p, self.viewport().rect(), background)
+        p.restore()
         paint_map(p, self.preview or self.m, self.labels, self.edit, self.edge)
         if not self.ns:
             p.save()
-            p.setPen(QColor("#24263c" if qGray(background.rgb()) >= 135 else "#ffffff"))
+            brightness = 245 + (qGray(background.rgb()) - 245) * background.alphaF()
+            p.setPen(QColor("#24263c" if brightness >= 135 else "#ffffff"))
             p.setFont(QFont("Segoe UI", 12))
             p.drawText(rect, Qt.AlignCenter, "Right-click to add your first bubble")
             p.restore()

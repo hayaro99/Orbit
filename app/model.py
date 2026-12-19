@@ -20,6 +20,7 @@ def classic_design():
     """Only defaults belong here. IDs, content and geometry positions belong to the map."""
     return dict(
         background="#ffffff",
+        background_opacity=100,
         palette=None,  # Classic maps share the user's existing favorites.
         text=dict(
             font="Segoe UI", size=14, color="#11121a", bold=False, italic=False, underline=False
@@ -132,7 +133,10 @@ def validate_link(e):
 def validate_design(design):
     # Restrict the fields expanded with ** in add() and connect().
     schema = classic_design()
-    require(isinstance(design, dict) and design.keys() == schema.keys())
+    require(isinstance(design, dict))
+    # Earlier maps and saved templates both had fully opaque backgrounds.
+    design.setdefault("background_opacity", 100)
+    require(design.keys() == schema.keys())
     for key in ("text", "bubble", "link"):
         require(isinstance(design[key], dict) and design[key].keys() == schema[key].keys())
     validate_bubble(design["bubble"])
@@ -144,6 +148,7 @@ def validate_design(design):
     for key in ("bold", "italic", "underline"):
         require(isinstance(font[key], bool))
     color(design["background"])
+    number(design["background_opacity"], 0, 100)
     palette = design["palette"]
     if palette is not None:
         require(isinstance(palette, list) and len(palette) <= 16)

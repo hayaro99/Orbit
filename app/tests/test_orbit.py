@@ -17,10 +17,11 @@ import drawing
 import main
 import model
 import radial
-from PySide6.QtCore import QPoint, QSize, Qt
-from PySide6.QtGui import QImage, QTextCursor
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer
+from PySide6.QtGui import QImage, QPainter, QTextCursor
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QApplication, QCheckBox, QLineEdit, QPushButton, QSlider
 from templates import Designer, TemplatePicker
 from ui import Combo, Number, setup
 
@@ -31,6 +32,11 @@ setup(app)
 def tick():
     app.processEvents()
     app.processEvents()
+
+
+def click_arrow(parent, tip):
+    arrow = next(b for b in parent.findChildren(QPushButton) if b.toolTip() == tip)
+    QTest.mouseClick(arrow, Qt.LeftButton)
 
 
 class Documents(unittest.TestCase):
@@ -103,6 +109,58 @@ class Documents(unittest.TestCase):
             with self.assertRaises(OSError):
                 store.save("Notes", model.classic_design())
             self.assertEqual(settings.read_text(), "invalid")
+
+    def test_background_opacity_migration(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "templates.json"
+            old = model.new_map()
+            design = old["design"]
+            design["background"] = "#827bbf"
+            del design["background_opacity"]
+            path.write_text(json.dumps({"default": "Old", "templates": {"Old": design}}))
+            f = Path(folder) / "old.mindmap"
+            f.write_text(json.dumps(old))
+            store = model.TemplateStore(path)
+            self.assertIsNone(store.error)
+            expected = dict(design, background_opacity=100)
+            self.assertEqual(store.items["Old"], expected)
+            self.assertEqual(model.load(f)["design"], expected)
+            for value in (-1, 101, True, "50", None):
+                with self.assertRaises(ValueError):
+                    model.validate_design(dict(design, background_opacity=value))
+
+    def test_transparent_exports(self):
+        m = model.new_map()
+        a, b = model.add(m, -180, 0), model.add(m, 180, 0)
+        model.connect(m, a, b, label="A link")
+        labels = drawing.Labels()
+        labels.refresh(m)
+        with tempfile.TemporaryDirectory() as folder:
+            for percent in (0, 40, 100):
+                m["design"].update(background="#4c5894", background_opacity=percent)
+                for kind in ("PNG", "SVG"):
+                    with self.subTest(opacity=percent, kind=kind):
+                        path = Path(folder) / ("out." + kind.lower())
+                        drawing.export_map(m, labels, path, kind)
+                        if kind == "PNG":
+                            img = QImage(str(path))
+                        else:
+                            svg = QSvgRenderer(str(path))
+                            img = QImage(svg.viewBox().size(), QImage.Format_ARGB32)
+                            img.fill(Qt.transparent)
+                            with QPainter(img) as painter:
+                                svg.render(painter)
+                        alpha = round(percent * 255 / 100)
+                        self.assertEqual(img.pixelColor(3, 3).alpha(), alpha)
+                        self.assertEqual(img.pixelColor(3, 3), img.pixelColor(15, 3))
+                        # Label padding has the same alpha as the canvas. Bubbles stay opaque.
+                        scale = img.width() / drawing.extent(m).width()
+                        label = drawing.label_box(m["edges"][0], drawing.extent(m).center())
+                        x = round(img.width() / 2 - (label.width() / 2 - 4) * scale)
+                        self.assertEqual(img.pixelColor(x, img.height() // 2).alpha(), alpha)
+                        self.assertEqual(
+                            img.pixelColor(img.width() // 5, img.height() // 2).alpha(), 255
+                        )
 
     def test_graph(self):
         m = model.new_map()
@@ -240,7 +298,10 @@ class Gestures(unittest.TestCase):
         for combo in d.findChildren(Combo):
             if combo.findText("Rounded") >= 0:
                 combo.setCurrentText("Rounded")
-        next(x for x in d.findChildren(Number) if x.value() == 14).setValue(17)
+        size = next(x for x in d.findChildren(Number) if x.value() == 14)
+        size.setValue(16)
+        click_arrow(d, "Increase font size by 1 pt")
+        click_arrow(d, "Decrease background opacity by 1%")
         next(x for x in d.findChildren(QCheckBox) if x.text() == "Bold").click()
         with patch("templates.choose_color", return_value=("#cc8800", d.design["palette"])):
             d.slots[2].click()
@@ -260,6 +321,12 @@ class Gestures(unittest.TestCase):
         self.assertEqual(n["runs"][0]["size"], 17)
         self.assertTrue(n["runs"][0]["bold"])
         self.assertEqual(self.c.m["design"]["palette"][:3], ["#aabcde", "#ffffff", "#cc8800"])
+        self.assertEqual(self.c.m["design"]["background_opacity"], 99)
+        self.ed.inspect(k, None)
+        tick()
+        self.assertEqual(self.ed.panel.fill_colors, ["#aabcde", "#ffffff", "#cc8800"])
+        self.ed.panel.fill_swatches[2].click()
+        self.assertEqual(n["fill"], "#cc8800")
 
     def test_apply_and_change_background(self):
         k = self.add(QPoint(260, 260), "Original")
@@ -297,6 +364,84 @@ class Gestures(unittest.TestCase):
         drawing.export_map(m, self.c.labels, svg, "SVG")
         self.assertEqual(QImage(str(png)).pixelColor(1, 1).name(), bg)
         self.assertIn(bg, svg.read_text(encoding="utf-8").lower())
+
+    def test_font_size_arrows_preserve_selection(self):
+        k = self.add(QPoint(320, 290), "Two words")
+        self.ed.inspect(k, None)
+        tick()
+        panel = self.ed.panel
+        cursor = panel.editor.textCursor()
+        cursor.setPosition(0)
+        cursor.setPosition(3, QTextCursor.KeepAnchor)
+        panel.editor.setTextCursor(cursor)
+        for action, expected in (("Increase", 15), ("Increase", 16), ("Decrease", 15)):
+            click_arrow(panel, action + " font size by 1 pt")
+            self.assertEqual(panel.editor.textCursor().selectedText(), "Two")
+            self.assertEqual([r["size"] for r in self.c.ns[k]["runs"]], [expected, 14])
+        self.ed.history(-1)
+        self.assertEqual(self.c.ns[k]["runs"][0]["size"], 16)
+
+    def test_quick_fills_refresh_and_undo(self):
+        k = self.add(QPoint(360, 240), "Start")
+        self.ed.inspect(k, None)
+        tick()
+        panel = self.ed.panel
+        self.assertEqual(sum(b.isVisible() for b in panel.fill_swatches), 8)
+        design = model.classic_design()
+        design["palette"] = [f"#{i:02x}ddff" for i in range(16)]
+        self.win.templates.save("Blues", design, make_default=True)
+        with patch.object(TemplatePicker, "exec", return_value=True):
+            self.ed.apply_template()
+        self.assertEqual(panel.fill_colors, design["palette"][:8])
+        with patch("editor.choose_color", side_effect=AssertionError("unexpected picker")):
+            QTest.mouseClick(panel.fill_swatches[7], Qt.LeftButton)
+        self.assertEqual(panel.fill_button.text(), "#07DDFF")
+        self.assertEqual(self.c.ns[k]["fill"], "#07ddff")
+        self.assertEqual(self.c.ns[k]["stroke"], "#000000")
+        self.ed.history(-1)
+        self.assertEqual(self.c.ns[k]["fill"], "#ffffff")
+        self.ed.history(1)
+        self.ed.save()
+        self.assertEqual(model.load(self.ed.path)["nodes"][k]["fill"], "#07ddff")
+        self.ed.inspect(k, None)
+        colors = ["#ee2299"] * 16
+        with patch("editor.choose_color", return_value=("#999999", colors)):
+            panel.fill_button.click()
+        self.assertEqual(panel.fill_colors, ["#ee2299"])
+        self.assertEqual(self.win.templates.items["Blues"], design)
+
+    def test_background_opacity_preview_cancel_and_apply(self):
+        k = self.add(QPoint(320, 350), "Keep")
+        original = deepcopy(self.c.m)
+        snapshots = []
+
+        def adjust(accept):
+            dialog = app.activeModalWidget()
+            try:
+                dialog.findChild(QSlider).setValue(39)
+                click_arrow(dialog, "Increase background opacity by 1%")
+                self.ed.save()
+                snapshots.append((self.c.preview_opacity, model.load(self.ed.path)))
+            finally:
+                if accept:
+                    dialog.accept()
+                else:
+                    dialog.reject()
+
+        QTimer.singleShot(0, lambda: adjust(False))
+        self.ed.background_opacity()
+        self.assertEqual(snapshots, [(40, original)])
+        self.assertEqual(self.c.m, original)
+        self.assertIsNone(self.c.preview_opacity)
+        QTimer.singleShot(0, lambda: adjust(True))
+        self.ed.background_opacity()
+        self.assertEqual(self.c.m["design"]["background_opacity"], 40)
+        self.assertEqual(self.c.ns[k], original["nodes"][k])
+        self.ed.history(-1)
+        self.assertEqual(self.c.m, original)
+        self.ed.history(1)
+        self.ed.save()
+        self.assertEqual(model.load(self.ed.path)["design"]["background_opacity"], 40)
 
     def test_movement_resizing_and_undo(self):
         pt = QPoint(240, 230)

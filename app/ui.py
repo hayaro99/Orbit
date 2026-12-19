@@ -217,15 +217,15 @@ class Number(QDoubleSpinBox):
         event.ignore()
 
 
-def opacity_input(spin):
+def step_input(spin, change):
     spin.setSingleStep(1)
     field = widget()
     row = layout(field, space=4)
     row.addWidget(spin, 1)
     arrows = layout(vertical=True, space=2)
     for label, step, tip in (
-        ("▲", spin.stepUp, "Increase opacity by 1%"),
-        ("▼", spin.stepDown, "Decrease opacity by 1%"),
+        ("▲", spin.stepUp, f"Increase {change}"),
+        ("▼", spin.stepDown, f"Decrease {change}"),
     ):
         arrow = button(label, step, tip=tip)
         arrow.setFixedSize(28, 18)
@@ -257,9 +257,31 @@ def font_combo(current):
     return picker
 
 
+# The first eight custom color slots double as one-click bubble fills.
+QUICK_FILLS = 8
+STARTER_FILLS = (
+    "#ffffff",
+    "#e7e2ff",
+    "#dcecff",
+    "#ccf3ef",
+    "#ddf4cb",
+    "#fff1bd",
+    "#ffdcc7",
+    "#ffd9e5",
+)
+
+
+def style_swatch(control, value):
+    control.setStyleSheet(
+        f"QPushButton {{background:{value}; border:1px solid #d5d7e2; border-radius:5px; padding:0}}"
+        "QPushButton:hover {border:2px solid #6655d8}"
+        "QPushButton:checked {border:2px solid #4d3bb6}"
+    )
+
+
 def palette_slots(colors):
     count = QColorDialog.customCount()
-    return (list(colors) + ["#ffffff"] * count)[:count]
+    return (list(colors or STARTER_FILLS) + ["#ffffff"] * count)[:count]
 
 
 def choose_color(parent, current, colors):

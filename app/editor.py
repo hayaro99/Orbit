@@ -16,11 +16,23 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QSizePolicy,
+    QSlider,
     QWidget,
 )
 from radial import arrange
 from templates import TemplatePicker
-from ui import button, choose_color, icon, layout, line, palette_slots, text, widget
+from ui import (
+    Number,
+    button,
+    choose_color,
+    icon,
+    layout,
+    line,
+    palette_slots,
+    step_input,
+    text,
+    widget,
+)
 
 
 class Editor(QWidget):
@@ -64,6 +76,7 @@ class Editor(QWidget):
         design = button("Design", tip="Change the background or apply a template")
         styles = QMenu(design)
         styles.addAction("Background color…", self.background)
+        styles.addAction("Background opacity…", self.background_opacity)
         styles.addAction("Apply template…", self.apply_template)
         design.setMenu(styles)
         nav.addWidget(design)
@@ -272,16 +285,19 @@ class Editor(QWidget):
             self.pending()
             self.cv.viewport().update()
 
+    def palette_colors(self):
+        palette = self.cv.m["design"]["palette"]
+        return palette_slots(self.owner.favorites if palette is None else palette)
+
     def choose_color(self, current):
         design = self.cv.m["design"]
-        shared = design["palette"] is None
-        colors = self.owner.favorites if shared else design["palette"]
+        colors = self.palette_colors()
         result = choose_color(self, current, colors)
         if result is None:
             return None
         color, palette = result
-        if palette != palette_slots(colors):
-            if shared:
+        if palette != colors:
+            if design["palette"] is None:
                 try:
                     self.owner.set_colors(palette)
                 except OSError as err:
@@ -289,6 +305,7 @@ class Editor(QWidget):
             else:
                 design["palette"] = palette
                 self.pending()
+            self.panel.refresh_fills()
         return color
 
     def background(self):
@@ -301,6 +318,55 @@ class Editor(QWidget):
             design["background"] = value
             self.changed()
 
+    def background_opacity(self):
+        self.cv.abort_drag()
+        self.cv.finish()
+        self.checkpoint()
+        design = self.cv.m["design"]
+        value = design["background_opacity"]
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Background opacity")
+        dialog.setFixedWidth(420)
+        box = layout(dialog, True, 20, 12)
+        box.addWidget(text("Background opacity", "head"))
+        row = layout()
+        slider = QSlider(Qt.Horizontal)
+        slider.setRange(0, 100)
+        slider.setValue(int(value))
+        slider.setAccessibleName("Background opacity")
+        row.addWidget(slider, 1)
+        spin = Number(value, 0, 100)
+        spin.setFixedWidth(74)
+        spin.setSuffix("%")
+        spin.setKeyboardTracking(True)
+        row.addWidget(step_input(spin, "background opacity by 1%"))
+        box.addLayout(row)
+        box.addWidget(
+            text("The checkerboard shows transparency and stays out of exports.", "quiet")
+        )
+        actions = layout()
+        actions.addStretch()
+        actions.addWidget(button("Cancel", dialog.reject))
+        apply = button("Apply", dialog.accept, name="primary")
+        apply.setDefault(True)
+        actions.addWidget(apply)
+        box.addLayout(actions)
+
+        # Preview separately so an autosave during the dialog cannot record a trial value.
+        def preview(percent):
+            spin.setValue(percent)
+            self.cv.preview_opacity = percent
+            self.cv.viewport().update()
+
+        slider.valueChanged.connect(preview)
+        spin.valueChanged.connect(lambda percent: slider.setValue(int(percent)))
+        if dialog.exec():
+            design["background_opacity"] = slider.value()
+            self.changed()
+        self.cv.preview_opacity = None
+        self.cv.viewport().update()
+        dialog.deleteLater()
+
     def apply_template(self):
         self.cv.abort_drag()
         self.cv.finish()
@@ -308,6 +374,7 @@ class Editor(QWidget):
         dialog = TemplatePicker(self, self.owner, "apply")
         if dialog.exec():
             self.cv.m["design"] = deepcopy(dialog.design)
+            self.panel.refresh_fills()
             self.changed()
             self.notice("Updated background and defaults for new bubbles and links.")
 

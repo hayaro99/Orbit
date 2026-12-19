@@ -55,13 +55,19 @@ Choose **New map**, give it a name, select a template and click **Create map**. 
 ## Templates and backgrounds
 
 1. From **My mind maps**, open **Templates**. Choose **Classic** or another starting point, then click **New**.
-2. Name your template. Set the font, text style, alignment, bubble shape and starting dimensions. Choose the fill, opacity, outline, canvas background and connection style. The preview updates as you work.
-3. Click any of the 16 swatches to set a saved color. Check **Default for new maps** if you want this template preselected, then click **Save template**.
+2. Name your template. Set the font, text style, alignment, bubble shape and starting dimensions. Choose the bubble fill and outline, connection style, canvas color and background opacity. Bubble and background opacity are independent. The preview updates as you work.
+3. Click a swatch under **Quick fill colors** to set one of eight shortcuts for bubble fills. The other eight saved colors are available in the full color picker. Check **Default for new maps** if you want this template preselected, then click **Save template**.
 4. Use **New map** to pick a template for each map. To change the default later, select a template and click **Make default**. You can edit, rename or delete your own templates. Classic always remains available.
 
-Each map keeps a copy of its settings. Editing or deleting a template leaves saved maps alone. Older maps open with Classic settings and a white background. Classic uses your shared favorite colors. Custom templates have their own palette, and changes to those colors in the editor stay with that map.
+Each map keeps a copy of its settings. Editing or deleting a template leaves saved maps alone. Maps and templates created before the opacity control keep their original background color at 100% opacity. Classic uses your shared favorite colors. Custom templates have their own palette, and changes to those colors in the editor stay with that map.
 
-In the editor, choose **Design → Background color** to change the current canvas. The color also appears in the library preview and PNG, SVG and PDF exports. **Design → Apply template** changes the background, palette and defaults for future bubbles and links. Existing bubbles and links keep their individual formatting. Use **Ctrl+Z** to undo either change.
+To change an open map, use the **Design** menu. You can undo each change with **Ctrl+Z**.
+
+- **Background color** sets the canvas color.
+- **Background opacity** previews the effect as you move the slider, enter a percentage or use the arrows. Choose **Apply** to keep the change or **Cancel** to discard it. At 0% the background is transparent. At 100% it is solid. Bubbles, links and text retain their own colors and opacity.
+- **Apply template** changes the background, palette and defaults for new bubbles and links. Existing bubbles and links keep their individual formatting.
+
+The checkerboard in the editor and previews indicates transparency. It stays out of exports. PNG and SVG preserve transparency, so you can place a map over your own slide or document background. PDF viewers usually display the page against white.
 
 ## Draw and edit
 
@@ -73,6 +79,8 @@ In the editor, choose **Design → Background color** to change the current canv
 | Move and resize | Drag a bubble or one of its eight handles. Narrowing a bubble wraps text and increases its height as needed. |
 | Edit its properties | Right-click the bubble. Scroll the right panel for size, coordinates, ID, links and central concept. |
 | Style selected words | Highlight them **in the panel** and use its font, size, color, B, I or U controls. Without a selection the controls apply to all existing text. |
+| Adjust font size | Type a size or click ▲ or ▼ to change it by one point per click. The same arrows are available in the template designer. |
+| Quickly change a fill | Right-click a bubble and click a swatch under **Fill**. The **Quick fill** row shows up to eight colors, with duplicates shown once. Orbit supplies a starter palette if you have no saved colors. |
 | Save preferred colors | In the color picker, select a custom slot, choose a color and use Add to Custom Colors. |
 | Connect two ideas | Double-click the first bubble, holding the second press as you drag to the target. Alternatively, release and click the target. Esc cancels. |
 | Bend a link | Click it and drag its purple handle. Right-click for direction, reverse, solid, dashed, dotted, bend, width, color and label. |
