@@ -1,4 +1,4 @@
-ORBIT    /    0.1.0    /    Windows 11 x64 portable preview
+ORBIT    /    Windows 11 x64 portable build    /    See VERSION
 
 1. Use Extract All on the ZIP. Keep app and runtime beside Orbit.exe.
 2. Double-click Orbit.exe.
@@ -20,13 +20,13 @@ Try $H_n(X;\mathbb{Q})$ in a bubble. Press Enter to render.
 Maps autosave under %USERPROFILE%\My mind maps.
 Use the menu on a map card to recover a copy of the previous save.
 
-The complete guide and source are in app\README.md and app.
-This unsigned preview was tested with Qt on Linux. Native Windows
-execution is still unverified.
+Read README.md for the full guide. The source is in app.
+This portable build is unsigned. Use the official releases at
+https://github.com/hayaro99/Orbit/releases
 
 If the launcher fails, open PowerShell in this extracted folder and run
 
-.\runtime\python.exe -B .\app\main.py
+.\runtime\python.exe -B .\app\start.py
 
 The log folder is %LOCALAPPDATA%\OrbitMaps.
 

@@ -1,0 +1,69 @@
+name: Build Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'release/v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orbit-windows-release
+  cancel-in-progress: false
+
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check release version
+        shell: pwsh
+        run: |
+          $tag = 'v' + (Get-Content VERSION -Raw).Trim()
+          if ($tag -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Invalid VERSION' }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and $env:GITHUB_REF_NAME -ne "release/$tag") {
+            throw 'The release branch must match VERSION'
+          }
+          "ORBIT_TAG=$tag" >> $env:GITHUB_ENV
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+
+      - name: Install launcher compiler
+        run: 'python -m pip install --only-binary=:all: ziglang==0.13.0'
+
+      - name: Build Windows ZIP
+        run: python scripts/build_windows.py
+
+      - name: Test extracted ZIP and launch Orbit.exe
+        shell: pwsh
+        run: ./scripts/test_windows.ps1
+
+      - name: Save tested package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Orbit-Windows-x64
+          path: |
+            dist/Orbit-Windows-x64.zip
+            dist/Orbit-Windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+
+      - name: Create a draft for manual review
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:ORBIT_TAG
+          $releases = gh release list --limit 100 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to list releases' }
+          if ($tag -in $releases) { throw "Release $tag already exists. Review it before retrying." }
+          gh release create $tag dist/Orbit-Windows-x64.zip dist/Orbit-Windows-x64.zip.sha256 --target $env:GITHUB_SHA --draft --title "Orbit $tag for Windows" --notes-file dist/release-notes.md
