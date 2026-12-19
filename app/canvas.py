@@ -30,6 +30,7 @@ from PySide6.QtGui import (
     QPen,
     QTextCursor,
     QTransform,
+    qGray,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -75,7 +76,6 @@ class Canvas(QGraphicsView):
         self.setTransformationAnchor(QGraphicsView.NoAnchor)
         self.setResizeAnchor(QGraphicsView.AnchorViewCenter)
         self.setViewportUpdateMode(QGraphicsView.FullViewportUpdate)
-        self.setBackgroundBrush(Qt.white)
         self.setAcceptDrops(False)
         self.setMouseTracking(True)
         self.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
@@ -219,13 +219,14 @@ class Canvas(QGraphicsView):
         )
 
     def drawBackground(self, p, rect):
-        p.fillRect(rect, Qt.white)
         if not hasattr(self, "labels"):
             return
+        background = QColor(self.m["design"]["background"])
+        p.fillRect(rect, background)
         paint_map(p, self.preview or self.m, self.labels, self.edit, self.edge)
         if not self.ns:
             p.save()
-            p.setPen(QColor("#77778f"))
+            p.setPen(QColor("#24263c" if qGray(background.rgb()) >= 135 else "#ffffff"))
             p.setFont(QFont("Segoe UI", 12))
             p.drawText(rect, Qt.AlignCenter, "Right-click to add your first bubble")
             p.restore()

@@ -4,7 +4,12 @@ ORBIT    /    0.1.0    /    Windows 11 x64 portable preview
 2. Double-click Orbit.exe.
 3. Choose New map or Open example. Press F1 for the quick guide.
 
-Click on white space to create a bubble. Type and press Enter.
+Use Templates > New to save your own style and favorite colors.
+Choose the template in New map. In the editor, open Design to
+change the background or apply a template to the current map.
+
+Right-click empty space to create a bubble. Type and press Enter.
+Left-drag empty space to pan, or left-click to clear the selection.
 Right-click a bubble to format words or adjust its properties.
 Double-click a bubble and drag to another to connect them.
 Click a link and drag its purple handle to bend it.

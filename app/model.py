@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import uuid
+from copy import deepcopy
 from pathlib import Path
 
 
@@ -15,8 +16,38 @@ def uid():
     return uuid.uuid4().hex
 
 
-def new_map(title="Untitled map"):
-    return dict(version=1, title=title, root=None, nodes={}, edges=[])
+def classic_design():
+    """Only defaults belong here. IDs, content and geometry positions belong to the map."""
+    return dict(
+        background="#ffffff",
+        palette=None,  # Classic maps share the user's existing favorites.
+        text=dict(
+            font="Segoe UI", size=14, color="#11121a", bold=False, italic=False, underline=False
+        ),
+        bubble=dict(
+            w=180,
+            h=80,
+            shape="Ellipse",
+            fill="#ffffff",
+            opacity=100,
+            stroke="#000000",
+            weight=2,
+            align="Center",
+        ),
+        link=dict(directed=False, line="Solid", color="#4c5265", weight=2),
+    )
+
+
+def new_map(title="Untitled map", design=None):
+    # Copy, so changing or deleting a local template cannot alter a saved map.
+    return dict(
+        version=1,
+        title=title,
+        root=None,
+        nodes={},
+        edges=[],
+        design=classic_design() if design is None else deepcopy(design),
+    )
 
 
 def next_label(m):
@@ -26,19 +57,9 @@ def next_label(m):
 
 def add(m, x, y, text="", **style):
     k = uid()
+    design = m["design"]
     node = dict(
-        id=next_label(m),
-        x=x,
-        y=y,
-        w=180,
-        h=80,
-        shape="Ellipse",
-        fill="#ffffff",
-        opacity=100,
-        stroke="#000000",
-        weight=2,
-        align="Center",
-        runs=[{"text": text}],
+        id=next_label(m), x=x, y=y, **design["bubble"], runs=[dict(text=text, **design["text"])]
     )
     node.update(style)
     m["nodes"][k] = node
@@ -50,7 +71,7 @@ def connect(m, a, b, **style):
         return
     if any({e["a"], e["b"]} == {a, b} for e in m["edges"]):
         return
-    edge = dict(a=a, b=b, directed=False, line="Solid", color="#4c5265", weight=2, bend=0, label="")
+    edge = dict(a=a, b=b, bend=0, label="", **m["design"]["link"])
     edge.update(style)
     m["edges"].append(edge)
     return edge
@@ -77,17 +98,62 @@ def valid_label(m, k, label):
     )
 
 
+def require(condition):
+    if not condition:
+        raise ValueError("This map contains invalid or unsupported data.")
+
+
+def number(x, lo, hi):
+    require(type(x) in (int, float) and math.isfinite(x) and lo <= x <= hi)
+
+
+def color(s):
+    require(isinstance(s, str) and re.fullmatch(r"#[a-fA-F0-9]{6}", s))
+
+
+def validate_bubble(n):
+    require(n["shape"] in ("Ellipse", "Rectangle", "Rounded", "Cloud"))
+    require(n["align"] in ("Left", "Center", "Right"))
+    color(n["fill"])
+    color(n["stroke"])
+    number(n["weight"], 0, 12)
+    number(n["opacity"], 0, 100)
+    for t in ("w", "h"):
+        number(n[t], 1, 100000)
+
+
+def validate_link(e):
+    require(e["line"] in ("Solid", "Dotted", "Dashed"))
+    require(isinstance(e["directed"], bool))
+    number(e["weight"], 1, 12)
+    color(e["color"])
+
+
+def validate_design(design):
+    # Restrict the fields expanded with ** in add() and connect().
+    schema = classic_design()
+    require(isinstance(design, dict) and design.keys() == schema.keys())
+    for key in ("text", "bubble", "link"):
+        require(isinstance(design[key], dict) and design[key].keys() == schema[key].keys())
+    validate_bubble(design["bubble"])
+    validate_link(design["link"])
+    font = design["text"]
+    require(isinstance(font["font"], str) and font["font"].strip())
+    number(font["size"], 5, 150)
+    color(font["color"])
+    for key in ("bold", "italic", "underline"):
+        require(isinstance(font[key], bool))
+    color(design["background"])
+    palette = design["palette"]
+    if palette is not None:
+        require(isinstance(palette, list) and len(palette) <= 16)
+        for value in palette:
+            color(value)
+
+
 def validate(m):
-    def require(condition):
-        if not condition:
-            raise ValueError("This map contains invalid or unsupported data.")
-
-    def number(x, lo, hi):
-        require(type(x) in (int, float) and math.isfinite(x) and lo <= x <= hi)
-
-    def color(s):
-        require(re.fullmatch(r"#[a-fA-F0-9]{6}", s))
-
+    # Version 1 maps predating templates open with their original defaults.
+    validate_design(m.setdefault("design", classic_design()))
     require(m["version"] == 1 and isinstance(m["title"], str))
     ns = m["nodes"]
     require(isinstance(ns, dict) and len(ns) <= 3000)
@@ -104,16 +170,9 @@ def validate(m):
             and "," not in n["id"]
         )
         labels.add(n["id"])
-        require(n["shape"] in ("Ellipse", "Rectangle", "Rounded", "Cloud"))
-        require(n["align"] in ("Left", "Center", "Right"))
-        color(n["fill"])
-        color(n["stroke"])
-        number(n["weight"], 0, 12)
-        number(n["opacity"], 0, 100)
+        validate_bubble(n)
         for t in ("x", "y"):
             number(n[t], -9000000, 9000000)
-        for t in ("w", "h"):
-            number(n[t], 1, 100000)
         require(isinstance(n["runs"], list) and len(n["runs"]) <= 50000)
         for r in n["runs"]:
             require(isinstance(r["text"], str) and isinstance(r.get("font", ""), str))
@@ -125,11 +184,9 @@ def validate(m):
         pair = frozenset([e["a"], e["b"]])
         require(len(pair) == 2 and pair.issubset(ns) and pair not in seen)
         seen.add(pair)
-        require(e["line"] in ("Solid", "Dotted", "Dashed") and isinstance(e["label"], str))
-        require(isinstance(e["directed"], bool))
-        number(e["weight"], 1, 12)
+        validate_link(e)
+        require(isinstance(e["label"], str))
         number(e["bend"], -50000, 50000)
-        color(e["color"])
     return m
 
 
@@ -263,3 +320,74 @@ def example():
             )
             connect(m, a, b, color=fg, bend=(12 if yy < y else -12) * (1 if x > 0 else -1))
     return m
+
+
+class TemplateStore:
+    """Named local designs. Maps keep independent snapshots, never references."""
+
+    CLASSIC = "Classic"
+
+    def __init__(self, path):
+        self.path = path
+        self.items = {self.CLASSIC: classic_design()}
+        self.default = self.CLASSIC
+        self.error = None
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            items = data["templates"]
+            for name, design in items.items():
+                require(
+                    name.strip() and len(name) <= 60 and name.casefold() != self.CLASSIC.casefold()
+                )
+                validate_design(design)
+            require(data["default"] in items or data["default"] == self.CLASSIC)
+            self.items.update(items)
+            self.default = data["default"]
+        except FileNotFoundError:
+            pass
+        except (
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            AttributeError,
+            OverflowError,
+            RecursionError,
+        ):
+            self.error = f"Cannot read {path}. Restore or rename that file before saving templates."
+
+    def _write(self, items, default):
+        if self.error:
+            raise OSError(self.error)
+        data = {
+            "templates": {k: v for k, v in items.items() if k != self.CLASSIC},
+            "default": default,
+        }
+        atomic(self.path, json.dumps(data, indent=2, allow_nan=False).encode())
+        self.items, self.default = items, default
+
+    def save(self, name, design, *, original=None, make_default=False):
+        name = name.strip()
+        if not name or len(name) > 60:
+            raise ValueError("Enter a template name of 1–60 characters.")
+        if original == self.CLASSIC or any(
+            k != original and k.casefold() == name.casefold() for k in self.items
+        ):
+            raise ValueError("That name is already in use. Choose a different name.")
+        validate_design(design)
+        items = self.items.copy()
+        if original is not None:
+            del items[original]
+        items[name] = deepcopy(design)
+        default = name if make_default or original == self.default else self.default
+        self._write(items, default)
+
+    def set_default(self, name):
+        require(name in self.items)
+        self._write(self.items, name)
+
+    def delete(self, name):
+        require(name != self.CLASSIC and name in self.items)
+        items = self.items.copy()
+        del items[name]
+        self._write(items, self.CLASSIC if name == self.default else self.default)
