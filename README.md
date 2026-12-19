@@ -1,14 +1,28 @@
-# Orbit 0.1.0 · Mind maps for Windows
+# Orbit · Mind maps for Windows
 
 Orbit is a desktop editor for drawing mind maps with formatted text, LaTeX formulas and automatic radial layouts. It saves your maps locally and works offline after setup. No account is required.
 
-## Run Orbit on Windows
+[![Download Orbit for Windows x64 (ZIP)](docs/download-windows.svg)](https://github.com/hayaro99/Orbit/releases/latest/download/Orbit-Windows-x64.zip)
 
-This repository contains the Python source code. The GitHub download omits `Orbit.exe` and the bundled `runtime` folder. The launcher instructions in `START-HERE.txt` apply only to the portable build. Follow the steps below to run Orbit directly from [app/main.py](app/main.py).
+[All releases](https://github.com/hayaro99/Orbit/releases) · [What's new](CHANGELOG.md) · [Run from source](#run-from-source)
+
+## Open the Windows app
+
+1. Download **Orbit-Windows-x64.zip** using the button above.
+2. Right-click the ZIP in File Explorer and choose **Extract All**.
+3. Open the extracted **Orbit** folder and double-click **Orbit.exe**. Keep the **app** and **runtime** folders beside it. You can create a desktop shortcut to the launcher.
+
+The portable build targets Windows 11 x64 and includes Python, Qt and the formula renderer. You can run it without installing Python or TeX. The executable is unsigned.
+
+To update, close Orbit and extract the new release into a fresh folder. Your maps, templates and settings are stored separately. See [Files and recovery](#files-and-recovery) for their locations.
+
+## Run from source
+
+The **Code → Download ZIP** archive contains the source files. Follow these steps if you want to run or modify the Python code yourself.
 
 ### 1. Download the project
 
-[Download the ZIP](https://github.com/hayaro99/Orbit/archive/refs/heads/main.zip) or choose **Code → Download ZIP** on the [repository page](https://github.com/hayaro99/Orbit). In File Explorer, right-click the ZIP, select **Extract All** and open the extracted `Orbit-main` folder.
+[Download the source ZIP](https://github.com/hayaro99/Orbit/archive/refs/heads/main.zip) or choose **Code → Download ZIP** on the [repository page](https://github.com/hayaro99/Orbit). In File Explorer, right-click the ZIP, select **Extract All** and open the extracted `Orbit-main` folder.
 
 If you use Git, you can clone the repository instead.
 
@@ -121,6 +135,8 @@ Each connected component gets its own arrangement. The layout fits elliptical ri
 
 ## Development
 
+See [Preparing a release](docs/releasing.md) for the automated Windows build and manual publication steps.
+
 ### Run the tests
 
 After setup, start in the project root. The tests import Orbit's modules from the `app` directory, so switch to that directory for the test run.
@@ -131,7 +147,7 @@ Push-Location .\app
 Pop-Location
 ```
 
-The test suite uses Qt's offscreen platform. It has been run on Linux with Python 3.12. Native Windows testing is still pending.
+The test suite uses Qt's offscreen platform. The Windows release workflow also launches the extracted executable and checks the main window.
 
 ### Source files
 
