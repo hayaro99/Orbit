@@ -1,15 +1,56 @@
-# Orbit 0.1.0  ·  Mind maps for Windows
+# Orbit 0.1.0 · Mind maps for Windows
 
-Orbit is a local, single-user desktop editor. It needs no account or internet service.
+Orbit is a desktop editor for drawing mind maps with formatted text, LaTeX formulas and automatic radial layouts. It saves your maps locally and works offline after setup. No account is required.
 
-## Open the Windows version
+## Run Orbit on Windows
 
-1. Extract the entire ZIP into a writable folder.
-2. Open the extracted Orbit folder and double-click **Orbit.exe**. The app and runtime folders must stay beside it. You can make a shortcut to the launcher.
-3. Pick **New map**, give it a name, choose a template and click **Create map**. Right-click the canvas to start. Or open the worked topology example. Each example opens as a new editable copy.
-4. Press **F1** for controls. The arrow at the upper left returns to My mind maps.
+This repository contains the Python source code. The GitHub download omits `Orbit.exe` and the bundled `runtime` folder. The launcher instructions in `START-HERE.txt` apply only to the portable build. Follow the steps below to run Orbit directly from [app/main.py](app/main.py).
 
-The portable build includes Python, Qt, the formula renderer and fonts. It targets 64-bit Windows 11 on Intel and AMD processors. It is an unsigned preview. The editor was tested on Linux using Qt's offscreen platform. The Windows launcher and runtime were assembled and checked for dependencies but were not executed on Windows.
+### 1. Download the project
+
+[Download the ZIP](https://github.com/hayaro99/Orbit/archive/refs/heads/main.zip) or choose **Code → Download ZIP** on the [repository page](https://github.com/hayaro99/Orbit). In File Explorer, right-click the ZIP, select **Extract All** and open the extracted `Orbit-main` folder.
+
+If you use Git, you can clone the repository instead.
+
+```powershell
+git clone https://github.com/hayaro99/Orbit.git
+cd Orbit
+```
+
+### 2. Check the requirements
+
+- **Windows 11 x64** is the target platform.
+- **64-bit Python 3.12** is the recommended version. If you need Python, install the [Python install manager for Windows](https://www.python.org/downloads/windows/), open a new PowerShell window and run `py install 3.12`.
+- **Internet access** is needed for the initial download and package installation. The setup command installs PySide6 Essentials, ZiaMath, ZiaFont and latex2mathml at the versions listed in [app/requirements.txt](app/requirements.txt). You can use formulas without installing a separate TeX distribution.
+
+### 3. Set up Orbit once
+
+Open PowerShell in the **project root**, the folder containing both `README.md` and `app`. In File Explorer, you can open that folder, type `powershell` in the address bar and press Enter.
+
+Run these commands one at a time to create an isolated Python environment for Orbit and install its dependencies.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r .\app\requirements.txt
+```
+
+If Windows does not recognize `py` but `python --version` reports Python 3.12, use `python -m venv .venv` for the first command. You can run the environment's Python directly without activating it.
+
+### 4. Start Orbit
+
+Run this command from the project root now and each time you want to open Orbit.
+
+```powershell
+.\.venv\Scripts\python.exe .\app\main.py
+```
+
+Choose **New map**, give it a name, select a template and click **Create map**. Right-click the canvas to add your first bubble. You can also open the topology example as an editable copy. Press **F1** for controls.
+
+### Troubleshooting
+
+- **PowerShell cannot find a file or folder.** Run `Get-ChildItem` and check that `README.md` and `app` appear together. If `.venv` is missing, repeat step 3 in that folder.
+- **A module is missing.** Rerun the package installation command in step 3, then use the exact launch command in step 4. Repeat the installation command after an update if `app/requirements.txt` changes.
+- **Orbit closes unexpectedly.** Check the message in PowerShell and look for `%LOCALAPPDATA%\OrbitMaps\error.log`.
 
 ## Templates and backgrounds
 
@@ -57,7 +98,7 @@ Orbit uses latex2mathml and ZiaMath for a subset of LaTeX mathematics. It does n
 
 Right-click your main concept, scroll down and check **Central concept for radial layout**. Click **Arrange**. Without a designated root, Orbit uses a vertex with minimum eccentricity, then breaks ties using total distance and degree. Directed links count as undirected for layout.
 
-To fine-tune spacing, edit `BUBBLE_GAP = 18.0` near the top of [radial.py](radial.py). This sets the minimum gap in logical pixels between bubble bounding boxes, including their outlines. Try `12.0` for a tighter map or `28.0` for more space. Use a nonnegative value. Save the file, restart Orbit and click **Arrange**. Existing positions stay unchanged until you arrange again.
+To fine-tune spacing, edit `BUBBLE_GAP = 18.0` near the top of [app/radial.py](app/radial.py). This sets the minimum gap in logical pixels between bubble bounding boxes, including their outlines. Try `12.0` for a tighter map or `28.0` for more space. Use a nonnegative value. Save the file, restart Orbit and click **Arrange**. Existing positions stay unchanged until you arrange again.
 
 Each connected component gets its own arrangement. The layout fits elliptical rings to the sizes of the bubbles, with twice the gap between components. A breadth-first tree assigns angular space to subtrees according to bubble sizes. With extra links the algorithm tries different branch orders and favors fewer straight-line crossings. Search is bounded, and for more than 500 links in one component the branch swapping pass is skipped. No global optimum is guaranteed. Arrange straightens existing bends. A single undo restores the old geometry and bends. Use Ctrl+0 if you need to refit the restored map.
 
@@ -69,37 +110,32 @@ Each connected component gets its own arrangement. The layout fits elliptical ri
 - The card menu also offers duplicate, move and trash. The Trash button opens the local .trash folder. Use **Import** to copy a map back into the current folder. Import always creates a copy.
 - Export writes a separate PNG, SVG, single-page PDF or editable .mindmap. The canvas controls and selection handles are excluded.
 - Templates (`templates.json`), Classic colors (`colors.json`) and diagnostic logs live in `%LOCALAPPDATA%\OrbitMaps`. Orbit has no sync, telemetry or network service. Separate OS backup services may copy files if you have configured them.
-- To diagnose startup on Windows, open PowerShell in the extracted Orbit folder and run `.\runtime\python.exe -B .\app\main.py`. Check startup.log or error.log in the settings folder.
 
-## Work with the source
+## Development
 
-The separate source archive contains the same editor as the app folder. Python 3.12 is the reference version. On Windows, open the source directory in VS Code and use PowerShell in that directory.
+### Run the tests
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe main.py
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-Package installation requires internet access once. The installed app then works offline. To run the included tests directly from the Windows bundle, use the following command from its top-level Orbit folder.
+After setup, start in the project root. The tests import Orbit's modules from the `app` directory, so switch to that directory for the test run.
 
 ```powershell
-.\runtime\python.exe -B -m unittest discover -s app\tests -v
+Push-Location .\app
+..\.venv\Scripts\python.exe -m unittest discover -s tests -v
+Pop-Location
 ```
+
+The test suite uses Qt's offscreen platform. It has been run on Linux with Python 3.12. Native Windows testing is still pending.
+
+### Source files
 
 | Module | Responsibility |
 |---|---|
-| main.py | Launch, library cards, folders and recovery |
-| model.py | Graph, IDs, design defaults, template storage, validation, atomic JSON and example |
-| templates.py | Template designer, live preview and chooser |
-| drawing.py | Shape geometry, boundary clipping, formatted text, math and export |
-| canvas.py | Pointer and keyboard interactions |
-| panel.py | Property controls and text formatting |
-| editor.py | History, autosave, toolbar and shortcuts |
-| radial.py | Dependency-free radial layout and crossing search |
-| ui.py | Theme, icons and shared widgets |
-| start.py, launcher.c | Portable Windows startup and diagnostics |
-
-The launcher can be compiled with Zig 0.13 from the source directory using `zig cc -Os -s -target x86_64-windows-gnu -Wl,--subsystem,windows launcher.c icon.rc -o Orbit.exe`. The launcher expects the directory structure of the portable release. For ordinary development, running main.py is sufficient.
-
+| [main.py](app/main.py) | Launch, library cards, folders and recovery |
+| [model.py](app/model.py) | Graph, IDs, design defaults, template storage, validation, atomic JSON and example |
+| [templates.py](app/templates.py) | Template designer, live preview and chooser |
+| [drawing.py](app/drawing.py) | Shape geometry, boundary clipping, formatted text, math and export |
+| [canvas.py](app/canvas.py) | Pointer and keyboard interactions |
+| [panel.py](app/panel.py) | Property controls and text formatting |
+| [editor.py](app/editor.py) | History, autosave, toolbar and shortcuts |
+| [radial.py](app/radial.py) | Dependency-free radial layout and crossing search |
+| [ui.py](app/ui.py) | Theme, icons and shared widgets |
+| [start.py](app/start.py), [launcher.c](app/launcher.c) | Optional portable build startup and diagnostics |
