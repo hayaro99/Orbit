@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 import model
 from drawing import Labels, thumbnail
 from ui import (
+    QUICK_FILLS,
     Combo,
     Number,
     button,
@@ -25,8 +26,9 @@ from ui import (
     font_combo,
     layout,
     line,
-    opacity_input,
     palette_slots,
+    step_input,
+    style_swatch,
     text,
     widget,
 )
@@ -114,16 +116,33 @@ class Designer(QDialog):
         )
         self.row(
             left,
-            ("Fill opacity (%)", opacity_input(self.number(bubble, "opacity", 0, 100))),
+            (
+                "Fill opacity (%)",
+                step_input(self.number(bubble, "opacity", 0, 100), "fill opacity by 1%"),
+            ),
             ("Outline width", self.number(bubble, "weight", 0, 12, 1)),
         )
-        self.row(left, ("Canvas background", self.color(self.design, "background")))
+        self.row(
+            left,
+            ("Canvas background", self.color(self.design, "background")),
+            (
+                "Background opacity (%)",
+                step_input(
+                    self.number(self.design, "background_opacity", 0, 100),
+                    "background opacity by 1%",
+                ),
+            ),
+        )
         left.addStretch()
 
         right.addWidget(text("Text", "head"))
         family = font_combo(font["font"])
         family.currentTextChanged.connect(lambda value: self.update_field(font, "font", value))
-        self.row(right, ("Font", family), ("Size (pt)", self.number(font, "size", 5, 150)))
+        self.row(
+            right,
+            ("Font", family),
+            ("Size (pt)", step_input(self.number(font, "size", 5, 150), "font size by 1 pt")),
+        )
         self.row(right, ("Text color", self.color(font, "color")))
         styles = layout()
         for key in ("bold", "italic", "underline"):
@@ -144,17 +163,25 @@ class Designer(QDialog):
         right.addStretch()
 
         form.addWidget(line())
-        form.addWidget(text("Saved colors    ·    Click a swatch to change it", "caption"))
-        swatches = layout(space=5)
+        palettes = layout(space=20)
+        form.addLayout(palettes)
         self.slots = []
-        for i in range(len(self.design["palette"])):
-            slot = button("", lambda i=i: self.change_slot(i))
-            slot.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-            slot.setFixedHeight(26)
-            slot.setAccessibleName(f"Saved color {i + 1}")
-            self.slots.append(slot)
-            swatches.addWidget(slot, 1)
-        form.addLayout(swatches)
+        for title, indices in (
+            ("Quick fill colors", range(QUICK_FILLS)),
+            ("Other saved colors", range(QUICK_FILLS, len(self.design["palette"]))),
+        ):
+            group = layout(vertical=True, space=5)
+            palettes.addLayout(group, 1)
+            group.addWidget(text(title + "    ·    Click to edit", "caption"))
+            swatches = layout(space=5)
+            group.addLayout(swatches)
+            for i in indices:
+                slot = button("", lambda i=i: self.change_slot(i))
+                slot.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+                slot.setFixedHeight(26)
+                slot.setAccessibleName(f"Saved color {i + 1}")
+                self.slots.append(slot)
+                swatches.addWidget(slot, 1)
         form.addStretch()
         self.refresh_slots()
         actions = layout()
@@ -218,10 +245,7 @@ class Designer(QDialog):
     def refresh_slots(self):
         for slot, value in zip(self.slots, self.design["palette"]):
             slot.setToolTip(value.upper())
-            slot.setStyleSheet(
-                f"QPushButton {{background:{value}; border:1px solid #d5d7e2; border-radius:5px; padding:0}}"
-                "QPushButton:hover {border:2px solid #6655d8}"
-            )
+            style_swatch(slot, value)
 
     def save(self):
         try:

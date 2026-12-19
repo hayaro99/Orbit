@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 import model
 from drawing import FONT, fmt, populate, runs, set_align
 from ui import (
+    QUICK_FILLS,
     Number,
     button,
     color_button,
@@ -29,8 +30,9 @@ from ui import (
     font_combo,
     layout,
     line,
-    opacity_input,
     show_color,
+    step_input,
+    style_swatch,
     text,
     widget,
 )
@@ -119,6 +121,8 @@ class Inspector(QWidget):
             if key == "w":
                 n["wrap"] = True
             if key == "fill":
+                show_color(self.fill_button, value)
+                self.refresh_fills()
                 self.editor.setStyleSheet("QTextEdit{background:" + value + ";}")
             self.cv.labels.update(self.key, n)
         elif self.edge is not None:
@@ -146,6 +150,23 @@ class Inspector(QWidget):
     def swatch(self, color, fn):
         return color_button(color, self.host.choose_color, fn)
 
+    def refresh_fills(self):
+        if not self.key or self.key not in self.cv.ns:
+            return
+        colors = self.host.palette_colors()[:QUICK_FILLS]
+        # White padding and repeated colors only need a single button.
+        self.fill_colors = list(dict.fromkeys(QColor(c).name() for c in colors))
+        current = self.cv.ns[self.key]["fill"].lower()
+        for i, swatch in enumerate(self.fill_swatches):
+            swatch.setVisible(i < len(self.fill_colors))
+            if i < len(self.fill_colors):
+                value = self.fill_colors[i]
+                tip = f"Fill bubble with {value.upper()}"
+                swatch.setToolTip(tip)
+                swatch.setAccessibleName(tip)
+                swatch.setChecked(current == value)
+                style_swatch(swatch, value)
+
     def node_ui(self, n):
         self.body.addWidget(text("Text", "section"))
         self.editor = RichEditor()
@@ -162,10 +183,10 @@ class Inspector(QWidget):
         self.font = font_combo(n["runs"][0].get("font", FONT) if n["runs"] else FONT)
         self.font.textActivated.connect(lambda f: self.style("font", f))
         self.size = Number(14, 5, 150)
-        self.size.setFixedWidth(62)
+        self.size.setFixedWidth(72)
         self.size.setSuffix(" pt")
         self.size.valueChanged.connect(lambda v: self.style("size", v))
-        self.row(self.font, self.size)
+        self.row(self.font, step_input(self.size, "font size by 1 pt"))
         self.styles = {}
         controls = []
         for key, label in (("bold", "B"), ("italic", "I"), ("underline", "U")):
@@ -201,11 +222,27 @@ class Inspector(QWidget):
         shape = combo(
             ["Ellipse", "Rectangle", "Rounded", "Cloud"], n["shape"], lambda v: self.put("shape", v)
         )
-        self.row(("Shape", shape), ("Fill opacity (%)", opacity_input(self.num("opacity", 0, 100))))
         self.row(
-            ("Fill", self.swatch(n["fill"], lambda c: self.put("fill", c))),
+            ("Shape", shape),
+            ("Fill opacity (%)", step_input(self.num("opacity", 0, 100), "fill opacity by 1%")),
+        )
+        self.fill_button = self.swatch(n["fill"], lambda c: self.put("fill", c))
+        self.row(
+            ("Fill", self.fill_button),
             ("Outline", self.swatch(n["stroke"], lambda c: self.put("stroke", c))),
         )
+        fills = layout(space=5)
+        fills.addWidget(text("Quick fill", "caption"))
+        self.fill_swatches = []
+        for i in range(QUICK_FILLS):
+            swatch = button("", lambda i=i: self.put("fill", self.fill_colors[i]))
+            swatch.setCheckable(True)
+            swatch.setFixedSize(25, 25)
+            self.fill_swatches.append(swatch)
+            fills.addWidget(swatch)
+        fills.addStretch()
+        self.body.addLayout(fills)
+        self.refresh_fills()
         self.row("Outline width", None, self.num("weight", 0, 12, 1))
         self.group("Size and position")
         self.row(("Width", self.num("w", 52, 100000, 1)), ("Height", self.num("h", 36, 100000, 1)))

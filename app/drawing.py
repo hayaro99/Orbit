@@ -9,6 +9,7 @@ from PySide6.QtCore import QByteArray, QMarginsF, QSize, QSizeF, Qt
 from PySide6.QtCore import QPointF as P
 from PySide6.QtCore import QRectF as R
 from PySide6.QtGui import (
+    QBrush,
     QColor,
     QFont,
     QFontMetricsF,
@@ -17,6 +18,7 @@ from PySide6.QtGui import (
     QPageSize,
     QPainter,
     QPainterPath,
+    QPainterPathStroker,
     QPdfWriter,
     QPen,
     QPolygonF,
@@ -270,6 +272,55 @@ def extent(m):
     return bounds.adjusted(-38, -38, 38, 38)
 
 
+def background_color(m, preview_opacity=None):
+    design = m["design"]
+    color = QColor(design["background"])
+    percent = design["background_opacity"] if preview_opacity is None else preview_opacity
+    color.setAlphaF(percent / 100)
+    return color
+
+
+@lru_cache(maxsize=1)
+def _checkerboard():
+    tile = QImage(20, 20, QImage.Format_RGB32)
+    tile.fill(Qt.white)
+    with QPainter(tile) as painter:
+        light = QColor("#ebedf3")
+        painter.fillRect(0, 0, 10, 10, light)
+        painter.fillRect(10, 10, 10, 10, light)
+    return QBrush(tile)
+
+
+def paint_preview_background(p, rect, color):
+    # The grid belongs only to the editor, template preview and library.
+    if color.alpha() < 255:
+        p.fillRect(rect, _checkerboard())
+    p.fillRect(rect, color)
+
+
+def _paint_link(p, path, pen, arrow, label_rect):
+    """Leave a gap for the label without painting over a transparent background."""
+    if label_rect is not None:
+        gap = QPainterPath()
+        gap.addRoundedRect(label_rect, 6, 6)
+        if isinstance(p.device(), QSvgGenerator):
+            # Qt's SVG writer ignores clip paths. Only expand dashes for SVG export.
+            stroke = QPainterPathStroker(pen).createStroke(path)
+            p.fillPath(stroke.subtracted(gap), pen.color())
+            p.fillPath(arrow.subtracted(gap), pen.color())
+            return
+        # The outer rectangle and the inner rounded rectangle form an odd-even clip.
+        bounds = path.controlPointRect().united(arrow.boundingRect()).united(label_rect)
+        pad = pen.widthF() + 1
+        gap.addRect(bounds.adjusted(-pad, -pad, pad, pad))
+        p.save()
+        p.setClipPath(gap, Qt.IntersectClip)
+    p.strokePath(path, pen)
+    p.fillPath(arrow, pen.color())
+    if label_rect is not None:
+        p.restore()
+
+
 def paint_map(p, m, labels, editing=None, selected=None):
     p.save()
     p.setRenderHints(
@@ -289,23 +340,18 @@ def paint_map(p, m, labels, editing=None, selected=None):
             pen.setDashPattern([0.35, 2.4])
         elif e["line"] == "Dashed":
             pen.setDashPattern([4, 3])
-        p.setPen(pen)
-        p.setBrush(Qt.NoBrush)
-        p.drawPath(path)
+        bnd = label_box(e, mid) if e["label"] else None
+        arrow = QPainterPath()
         if e["directed"]:
             d = end - ctl
             d /= max(0.001, hypot(d.x(), d.y()))
             v = P(-d.y(), d.x())
             length = 9 + 2 * e["weight"]
             base = end - d * length
-            p.setPen(Qt.NoPen)
-            p.setBrush(color)
-            p.drawPolygon(QPolygonF([end, base + v * length * 0.42, base - v * length * 0.42]))
-        if e["label"]:
-            bnd = label_box(e, mid)
-            p.setPen(Qt.NoPen)
-            p.setBrush(QColor(m["design"]["background"]))
-            p.drawRoundedRect(bnd, 6, 6)
+            arrow.addPolygon(QPolygonF([end, base + v * length * 0.42, base - v * length * 0.42]))
+            arrow.closeSubpath()
+        _paint_link(p, path, pen, arrow, bnd)
+        if bnd is not None:
             p.setFont(QFont(FONT, 11))
             p.setPen(color)
             p.drawText(bnd, Qt.AlignCenter, e["label"])
@@ -331,10 +377,10 @@ def thumbnail(m, size, labels=None):
         labels = Labels()
         labels.refresh(m)
     image = QImage(size, QImage.Format_ARGB32_Premultiplied)
-    image.fill(QColor(m["design"]["background"]))
     b = extent(m)
     p = QPainter(image)
     try:
+        paint_preview_background(p, image.rect(), background_color(m))
         p.translate(size.width() / 2, size.height() / 2)
         p.scale(*(2 * [min(size.width() / b.width(), size.height() / b.height(), 2.4)]))
         p.translate(-b.center())
@@ -347,12 +393,15 @@ def thumbnail(m, size, labels=None):
 def export_map(m, labels, path, kind):
     b = extent(m)
     size = QSize(round(b.width()), round(b.height()))
+    background = background_color(m)
     if kind == "PNG":
         scale = min(2, 12000 / max(b.width(), b.height()), (48e6 / (b.width() * b.height())) ** 0.5)
         device = QImage(
-            max(1, round(b.width() * scale)), max(1, round(b.height() * scale)), QImage.Format_RGB32
+            max(1, round(b.width() * scale)),
+            max(1, round(b.height() * scale)),
+            QImage.Format_ARGB32,
         )
-        device.fill(QColor(m["design"]["background"]))
+        device.fill(background)
     elif kind == "SVG":
         device = QSvgGenerator()
         device.setFileName(str(path))
@@ -375,7 +424,8 @@ def export_map(m, labels, path, kind):
     try:
         p.scale(scale, scale)
         p.translate(-b.topLeft())
-        p.fillRect(b, QColor(m["design"]["background"]))
+        if kind != "PNG" and background.alpha():
+            p.fillRect(b, background)
         paint_map(p, m, labels)
     finally:
         p.end()
